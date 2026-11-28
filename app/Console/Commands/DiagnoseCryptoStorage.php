@@ -12,6 +12,12 @@ class DiagnoseCryptoStorage extends Command
 
     public function handle(): int
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            $this->error('Permission POSIX 0700/0600 tidak dapat diverifikasi pada Windows native. Jalankan command di Linux atau WSL2 pada filesystem Linux.');
+
+            return self::FAILURE;
+        }
+
         $keyPath = config('crypto.key_path');
 
         if (! is_string($keyPath) || trim($keyPath) === '') {

@@ -19,8 +19,11 @@ ML-KEM memakai API native `node:crypto` (encapsulate/decapsulate). Aplikasi seng
 - Composer
 - Node.js 24.7+ dengan dukungan `ml-kem-768` pada `node:crypto` (disarankan Node 24.18+)
 - SQLite
+- Linux atau WSL2 dengan repository di filesystem Linux
 
 Versi Node penting karena operasi ML-KEM dilakukan langsung oleh Node.js, bukan disimulasikan atau diganti algoritma lain. Atur `NODE_BINARY` di `.env` bila executable Node tidak bernama `node`.
+
+PHP native Windows belum didukung untuk penyimpanan private key karena aplikasi harus dapat memastikan permission POSIX `0700/0600`. Jika memakai WSL2, simpan/clone repository di filesystem Linux (contoh `~/perpusaman`), bukan di `/mnt/c/...`.
 
 ## Instalasi pertama
 
@@ -62,9 +65,10 @@ Buka `http://127.0.0.1:8000`, lalu buat akun pengelola pertama. Setelah akun dib
 
 ### Jika enkripsi gagal
 
+- Jalankan `php artisan crypto:diagnose` untuk memeriksa user PHP CLI, lokasi folder key, dan mode file tanpa mengubah apa pun. Hasilnya hanya berlaku untuk proses CLI; jalankan lewat user yang sama dengan server PHP untuk membandingkan.
 - `ERR_INVALID_ARG_VALUE` dengan tipe `ml-kem-768`: proses PHP memakai Node yang terlalu lama. Atur `NODE_BINARY` ke path absolut Node 24.7+ di `.env`, jalankan `php artisan config:clear`, lalu mulai ulang server PHP.
 - `Private key ML-KEM tidak dapat dibuka` atau `MAC is invalid`: `APP_KEY` dan file key ML-KEM tidak cocok. Pulihkan keduanya dari backup yang sama. Jangan mengatasi error ini dengan membuat `APP_KEY` baru atau menghapus file key; data terenkripsi lama dapat menjadi tidak bisa dipulihkan.
-- `Permission Direktori penyimpanan kunci tidak aman`: ini masalah permission filesystem, bukan cache Laravel. Folder `storage/app/private/keys` harus dimiliki user OS yang menjalankan PHP dan bermode `700`; file key serta file `.lock` harus bermode `600`. Periksa dengan `stat -c '%a %U:%G %n' storage/app/private/keys`. Untuk server lokal, jalankan `php artisan serve` sebagai pemilik folder. Jika memakai Apache/PHP-FPM, gunakan user service yang sama secara konsisten untuk folder key dan perintah Artisan. Jangan gunakan `chmod 777`.
+- `Permission Direktori penyimpanan kunci tidak aman`: ini masalah permission filesystem, bukan cache Laravel. Folder `storage/app/private/keys` harus dimiliki user OS yang menjalankan PHP dan bermode `700`; file key serta file `.lock` harus bermode `600`. Di Linux/WSL pada filesystem Linux, jalankan `php artisan crypto:fix-permissions` sebagai user pemilik folder untuk memperbaiki mode tanpa mengganti key, lalu verifikasi dengan `php artisan crypto:diagnose`. Untuk server lokal, jalankan `php artisan serve` sebagai pemilik folder. Jika memakai Apache/PHP-FPM, gunakan user service yang sama secara konsisten untuk folder key dan perintah Artisan. Jangan gunakan `chmod 777`. Pada Windows native atau WSL2 di `/mnt/c`, `chmod`/`fileperms` mungkin tidak dapat menerapkan atau memverifikasi mode tersebut; jalankan proyek di filesystem Linux.
 
 ## Perlindungan akun Admin
 

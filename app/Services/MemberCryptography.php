@@ -91,6 +91,12 @@ class MemberCryptography
      */
     private function keyPair(): array
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            throw new RuntimeException(
+                'Penyimpanan private key ML-KEM memerlukan permission POSIX 0700/0600. Jalankan aplikasi di Linux atau WSL2 pada filesystem Linux.'
+            );
+        }
+
         $path = config('crypto.key_path');
 
         if (! is_string($path) || $path === '') {
