@@ -64,6 +64,7 @@ Buka `http://127.0.0.1:8000`, lalu buat akun pengelola pertama. Setelah akun dib
 
 - `ERR_INVALID_ARG_VALUE` dengan tipe `ml-kem-768`: proses PHP memakai Node yang terlalu lama. Atur `NODE_BINARY` ke path absolut Node 24.7+ di `.env`, jalankan `php artisan config:clear`, lalu mulai ulang server PHP.
 - `Private key ML-KEM tidak dapat dibuka` atau `MAC is invalid`: `APP_KEY` dan file key ML-KEM tidak cocok. Pulihkan keduanya dari backup yang sama. Jangan mengatasi error ini dengan membuat `APP_KEY` baru atau menghapus file key; data terenkripsi lama dapat menjadi tidak bisa dipulihkan.
+- `Permission Direktori penyimpanan kunci tidak aman`: ini masalah permission filesystem, bukan cache Laravel. Folder `storage/app/private/keys` harus dimiliki user OS yang menjalankan PHP dan bermode `700`; file key serta file `.lock` harus bermode `600`. Periksa dengan `stat -c '%a %U:%G %n' storage/app/private/keys`. Untuk server lokal, jalankan `php artisan serve` sebagai pemilik folder. Jika memakai Apache/PHP-FPM, gunakan user service yang sama secara konsisten untuk folder key dan perintah Artisan. Jangan gunakan `chmod 777`.
 
 ## Perlindungan akun Admin
 
