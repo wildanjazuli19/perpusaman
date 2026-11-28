@@ -91,12 +91,6 @@ class MemberCryptography
      */
     private function keyPair(): array
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            throw new RuntimeException(
-                'Penyimpanan private key ML-KEM memerlukan permission POSIX 0700/0600. Jalankan aplikasi di Linux atau WSL2 pada filesystem Linux.'
-            );
-        }
-
         $path = config('crypto.key_path');
 
         if (! is_string($path) || $path === '') {
@@ -249,6 +243,21 @@ class MemberCryptography
 
     private function setPermissions(string $path, int $permissions, string $description): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            $result = app(WindowsKeyAcl::class)->ensure(
+                $path,
+                $permissions === 0700 ? 'Directory' : 'File'
+            );
+
+            if (! $result['safe']) {
+                throw new RuntimeException(
+                    $description.' tidak aman: '.implode(' ', $result['errors'])
+                );
+            }
+
+            return;
+        }
+
         if (! chmod($path, $permissions)) {
             throw new RuntimeException($description.' tidak dapat diamankan.');
         }

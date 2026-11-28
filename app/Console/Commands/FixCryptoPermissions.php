@@ -2,23 +2,22 @@
 
 namespace App\Console\Commands;
 
+use App\Services\WindowsKeyAcl;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 class FixCryptoPermissions extends Command
 {
     protected $signature = 'crypto:fix-permissions';
 
-    protected $description = 'Atur permission POSIX folder dan file key ML-KEM tanpa mengganti key.';
+    protected $description = 'Amankan ACL atau permission folder dan file key ML-KEM tanpa mengganti key.';
 
     public function handle(): int
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $this->error('Command ini memerlukan permission POSIX. Jalankan di Linux atau WSL2 pada filesystem Linux.');
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+        $uid = $isWindows || ! function_exists('posix_geteuid') ? null : posix_geteuid();
 
-            return self::FAILURE;
-        }
-
-        if (! function_exists('posix_geteuid')) {
+        if (! $isWindows && $uid === null) {
             $this->error('Tidak dapat memastikan user proses PHP. Jalankan pada Linux/WSL dengan ekstensi POSIX.');
 
             return self::FAILURE;
@@ -56,6 +55,11 @@ class FixCryptoPermissions extends Command
         $resolvedDirectory = rtrim($resolvedDirectory, DIRECTORY_SEPARATOR);
         $publicDirectory = rtrim($publicDirectory, DIRECTORY_SEPARATOR);
 
+        if ($isWindows) {
+            $resolvedDirectory = strtolower($resolvedDirectory);
+            $publicDirectory = strtolower($publicDirectory);
+        }
+
         if ($resolvedDirectory === $publicDirectory
             || str_starts_with($resolvedDirectory, $publicDirectory.DIRECTORY_SEPARATOR)) {
             $this->error('Folder key berada di dalam direktori publik; tidak ada perubahan dilakukan.');
@@ -63,7 +67,6 @@ class FixCryptoPermissions extends Command
             return self::FAILURE;
         }
 
-        $uid = posix_geteuid();
         $targets = [
             [$directory, 0700, 'Folder key'],
         ];
@@ -92,6 +95,10 @@ class FixCryptoPermissions extends Command
         }
 
         foreach ($targets as [$path, $mode, $label]) {
+            if ($isWindows) {
+                continue;
+            }
+
             $owner = fileowner($path);
 
             if ($owner === false || $owner !== $uid) {
@@ -101,7 +108,49 @@ class FixCryptoPermissions extends Command
             }
         }
 
+        $windowsAcl = $isWindows ? app(WindowsKeyAcl::class) : null;
+
+        if ($windowsAcl instanceof WindowsKeyAcl) {
+            foreach ($targets as [$path, $mode, $label]) {
+                try {
+                    $result = $windowsAcl->inspect($path, $mode === 0700 ? 'Directory' : 'File');
+                } catch (RuntimeException $exception) {
+                    $this->error("{$label}: ".$exception->getMessage());
+
+                    return self::FAILURE;
+                }
+
+                if ($result['current_sid'] !== $result['owner_sid']) {
+                    $this->error("{$label} harus dimiliki akun Windows yang menjalankan command; tidak ada perubahan dilakukan: {$path}");
+
+                    return self::FAILURE;
+                }
+            }
+        }
+
         foreach ($targets as [$path, $mode, $label]) {
+            if ($windowsAcl instanceof WindowsKeyAcl) {
+                try {
+                    $result = $windowsAcl->apply($path, $mode === 0700 ? 'Directory' : 'File');
+                } catch (RuntimeException $exception) {
+                    $this->error("{$label}: ".$exception->getMessage());
+
+                    return self::FAILURE;
+                }
+
+                if (! $result['safe']) {
+                    foreach ($result['errors'] as $error) {
+                        $this->error("{$label}: {$error}");
+                    }
+
+                    return self::FAILURE;
+                }
+
+                $this->info("{$label}: ACL privat terverifikasi");
+
+                continue;
+            }
+
             if (! chmod($path, $mode)) {
                 $this->error("Tidak dapat mengatur permission {$label}: {$path}");
 

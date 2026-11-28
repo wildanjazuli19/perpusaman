@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Services\WindowsKeyAcl;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 class DiagnoseCryptoStorage extends Command
 {
@@ -12,12 +14,6 @@ class DiagnoseCryptoStorage extends Command
 
     public function handle(): int
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $this->error('Permission POSIX 0700/0600 tidak dapat diverifikasi pada Windows native. Jalankan command di Linux atau WSL2 pada filesystem Linux.');
-
-            return self::FAILURE;
-        }
-
         $keyPath = config('crypto.key_path');
 
         if (! is_string($keyPath) || trim($keyPath) === '') {
@@ -31,6 +27,11 @@ class DiagnoseCryptoStorage extends Command
         }
 
         $directory = dirname($keyPath);
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            return $this->diagnoseWindows($keyPath, $directory);
+        }
+
         $uid = function_exists('posix_geteuid') ? posix_geteuid() : null;
         $user = $uid === null ? 'tidak diketahui' : $this->userName($uid);
         $issues = 0;
@@ -89,6 +90,81 @@ class DiagnoseCryptoStorage extends Command
         $this->info('Permission penyimpanan key terlihat sesuai untuk user PHP CLI ini.');
 
         return self::SUCCESS;
+    }
+
+    private function diagnoseWindows(string $keyPath, string $directory): int
+    {
+        $acl = app(WindowsKeyAcl::class);
+        $issues = 0;
+
+        $this->line("User Windows: ".(getenv('USERDOMAIN') ? getenv('USERDOMAIN').'\\' : '').(getenv('USERNAME') ?: 'tidak diketahui'));
+        $this->line("Folder key: {$directory}");
+
+        if (is_link($directory)) {
+            $this->error('Folder key tidak boleh berupa symbolic link.');
+            $issues++;
+        } elseif (is_dir($directory)) {
+            if (! $this->checkWindowsAcl($acl, $directory, 'Directory', 'Folder key')) {
+                $issues++;
+            }
+        } else {
+            $this->info('Folder key belum dibuat; ACL akan diamankan saat key pertama kali dibuat.');
+        }
+
+        foreach ([
+            $keyPath => 'File private key',
+            $keyPath.'.lock' => 'File lock',
+        ] as $path => $label) {
+            if (is_link($path)) {
+                $this->error("{$label} tidak boleh berupa symbolic link: {$path}");
+                $issues++;
+
+                continue;
+            }
+
+            if (! file_exists($path)) {
+                $this->info("{$label} belum ada; akan dibuat saat enkripsi pertama.");
+
+                continue;
+            }
+
+            if (! is_file($path) || ! $this->checkWindowsAcl($acl, $path, 'File', $label)) {
+                $issues++;
+            }
+        }
+
+        if ($issues > 0) {
+            $this->error("Ditemukan {$issues} masalah ACL Windows. Jalankan crypto:fix-permissions sebagai user pemilik folder.");
+
+            return self::FAILURE;
+        }
+
+        $this->info('ACL penyimpanan key terlihat sesuai untuk user Windows ini.');
+
+        return self::SUCCESS;
+    }
+
+    private function checkWindowsAcl(WindowsKeyAcl $acl, string $path, string $kind, string $label): bool
+    {
+        try {
+            $result = $acl->inspect($path, $kind);
+        } catch (RuntimeException $exception) {
+            $this->error("{$label}: ".$exception->getMessage());
+
+            return false;
+        }
+
+        if (! $result['safe']) {
+            foreach ($result['errors'] as $error) {
+                $this->error("{$label}: {$error}");
+            }
+
+            return false;
+        }
+
+        $this->line("{$label} ACL: OK");
+
+        return true;
     }
 
     private function checkPermissions(string $path, int $expectedMode, string $label, ?int $uid): bool
