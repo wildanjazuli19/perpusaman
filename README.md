@@ -22,12 +22,33 @@ ML-KEM memakai API native `node:crypto` (encapsulate/decapsulate). Aplikasi seng
 
 Versi Node penting karena operasi ML-KEM dilakukan langsung oleh Node.js, bukan disimulasikan atau diganti algoritma lain. Atur `NODE_BINARY` di `.env` bila executable Node tidak bernama `node`.
 
-## Menjalankan
+## Instalasi pertama
+
+Pastikan Node.js yang akan dipakai aplikasi adalah versi 24.7 atau lebih baru. Uji dukungan ML-KEM sebelum menjalankan aplikasi:
+
+```sh
+node --version
+node -e "require('node:crypto').generateKeyPairSync('ml-kem-768'); console.log('ML-KEM tersedia')"
+```
+
+Jika PHP memakai Node yang berbeda dari terminal, lihat path Node yang sudah lolos uji:
+
+```sh
+command -v node
+```
+
+Setelah menyalin `.env.example` pada langkah berikut, isi `NODE_BINARY` di `.env` dengan path absolut hasil perintah tersebut. Pastikan path itu menunjuk ke Node 24.7+, bukan Node versi lama.
 
 ```sh
 composer install
 cp .env.example .env
+```
+
+Jika perlu, edit `.env` sekarang untuk mengatur `NODE_BINARY`. Setelah itu lanjutkan:
+
+```sh
 php artisan key:generate
+php artisan config:clear
 touch database/database.sqlite
 php artisan migrate
 npm install
@@ -35,7 +56,14 @@ npm run build
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000`, lalu buat akun pengelola pertama. Setelah akun dibuat, pendaftaran publik ditutup.
+Buka `http://127.0.0.1:8000`, lalu buat akun pengelola pertama. Setelah akun dibuat, pendaftaran publik ditutup. Key pair ML-KEM dibuat dan disimpan saat enkripsi pertama.
+
+**Penting:** `php artisan key:generate` hanya untuk instalasi baru, sebelum data dienkripsi. Setelah aplikasi memiliki data atau file key ML-KEM, jangan mengganti `APP_KEY` atau menghapus file key. Keduanya diperlukan untuk membuka data lama. Jika melanjutkan instalasi yang sudah ada, pertahankan `.env`, database, dan file key yang cocok; jangan ulangi langkah `key:generate`.
+
+### Jika enkripsi gagal
+
+- `ERR_INVALID_ARG_VALUE` dengan tipe `ml-kem-768`: proses PHP memakai Node yang terlalu lama. Atur `NODE_BINARY` ke path absolut Node 24.7+ di `.env`, jalankan `php artisan config:clear`, lalu mulai ulang server PHP.
+- `Private key ML-KEM tidak dapat dibuka` atau `MAC is invalid`: `APP_KEY` dan file key ML-KEM tidak cocok. Pulihkan keduanya dari backup yang sama. Jangan mengatasi error ini dengan membuat `APP_KEY` baru atau menghapus file key; data terenkripsi lama dapat menjadi tidak bisa dipulihkan.
 
 ## Perlindungan akun Admin
 
