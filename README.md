@@ -85,6 +85,16 @@ Jika Admin lupa kata sandi, gunakan **Lupa kata sandi?** pada halaman login. Tau
 
 Log aktivitas disimpan selama 365 hari sejak dibuat. Log yang lebih lama dihapus otomatis setiap hari oleh scheduler Laravel. Atur `ACTIVITY_LOG_RETENTION_DAYS` di `.env` ke bilangan bulat minimal `1` untuk mengubah masa retensi. Untuk menjalankan pembersihan manual, gunakan `php artisan activity-logs:purge`. Di lingkungan produksi, pastikan Laravel scheduler dijalankan secara rutin (`php artisan schedule:run` setiap menit melalui cron).
 
+## Benchmark berulang
+
+Jalankan benchmark 30 kali dengan data sintetis dan simpan hasil agregat ke riwayat eksperimen:
+
+```sh
+php artisan crypto:benchmark
+```
+
+Jumlah pengulangan dapat diubah, misalnya `php artisan crypto:benchmark --iterations=50`. Nilai yang diterima `1–1000`. Riwayat menyimpan rata-rata, median, simpangan baku, minimum, maksimum, dan sampel tiap pengulangan. Dari halaman benchmark, atur jumlahnya pada kolom **Jumlah pengulangan** sebelum menekan **Jalankan benchmark**; nilai awalnya `30`.
+
 ## Penanganan error
 
 Detail error dari proses Node.js hanya dicatat di log aplikasi; respons ke pengguna menggunakan pesan umum. Error internal yang tidak ditangani juga menampilkan halaman 500 umum atau pesan JSON umum, termasuk saat debug aktif. Untuk menyelidiki kegagalan, Admin dapat memeriksa log aplikasi di `storage/logs/laravel.log` melalui akses server yang sesuai.

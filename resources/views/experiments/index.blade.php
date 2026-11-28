@@ -5,8 +5,14 @@
             <h1>Benchmark kriptografi</h1>
             <p class="subtitle">Bandingkan AES-256-GCM baseline dengan ML-KEM-768, HKDF-SHA-256, dan AES-256-GCM.</p>
         </div>
-        <form method="POST" action="{{ route('experiments.store') }}">
+        <form id="benchmark-form" class="experiment-run-form" method="POST" action="{{ route('experiments.store') }}">
             @csrf
+            <div class="field">
+                <label for="iterations">Jumlah pengulangan</label>
+                <input id="iterations" name="iterations" type="number" min="1" max="1000" step="1" value="{{ old('iterations', 30) }}" required @error('iterations') aria-invalid="true" aria-describedby="iterations-error" @enderror>
+                @error('iterations')<span id="iterations-error" class="field-error">{{ $message }}</span>@enderror
+                <span class="field-help">Masukkan angka 1–1000.</span>
+            </div>
             <button class="button" type="submit">Jalankan benchmark</button>
         </form>
     </div>
@@ -31,10 +37,7 @@
                 <span class="experiment-empty-icon" aria-hidden="true">&gt;</span>
                 <strong>Belum ada hasil benchmark</strong>
                 <p>Jalankan benchmark untuk membandingkan kinerja skema hybrid dengan baseline AES-GCM.</p>
-                <form method="POST" action="{{ route('experiments.store') }}">
-                    @csrf
-                    <button class="button" type="submit">Jalankan benchmark pertama</button>
-                </form>
+                <a class="button" href="#benchmark-form">Atur pengulangan dan jalankan</a>
             </div>
         @else
             <p class="experiment-scroll-hint">Geser tabel ke samping untuk melihat semua informasi.</p>
@@ -57,7 +60,10 @@
                                     <div class="table-primary">{{ $experiment->created_at->format('d M Y') }}</div>
                                     <div class="table-muted">{{ $experiment->created_at->format('H:i:s') }}</div>
                                 </td>
-                                <td>{{ number_format($experiment->data_size_bytes) }} byte</td>
+                                <td>
+                                    {{ number_format($experiment->data_size_bytes) }} byte
+                                    <div class="table-muted">{{ $experiment->metrics['iterations'] ?? 1 }} pengulangan</div>
+                                </td>
                                 <td>
                                     <span class="experiment-duration">{{ number_format($experiment->metrics['hybrid_total_ms'], 3) }}</span>
                                     <span class="experiment-unit">ms</span>

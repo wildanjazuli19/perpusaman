@@ -12,6 +12,7 @@ const {
 const { performance } = require('node:perf_hooks');
 
 const CONTEXT = 'perpustakaan-anggota:v1';
+const MAX_BENCHMARK_ITERATIONS = 1000;
 
 function elapsed(start) {
     return Number((performance.now() - start).toFixed(3));
@@ -165,7 +166,7 @@ function decryptBaseline(payload, baselineKey, aad) {
     }
 }
 
-function benchmark(input) {
+function benchmarkOnce(input) {
     const aad = input.aad || CONTEXT;
     const plaintext = Buffer.from(JSON.stringify(input.data));
     const keygenStarted = performance.now();
@@ -230,6 +231,62 @@ function benchmark(input) {
             baseline_roundtrip_matches: baselinePlaintext.equals(plaintext),
             tampering_rejected: tamperResult.authenticated === false,
         },
+    };
+}
+
+function benchmark(input) {
+    const iterations = input.iterations ?? 1;
+
+    if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > MAX_BENCHMARK_ITERATIONS) {
+        throw new RangeError(`Jumlah iterasi benchmark harus 1-${MAX_BENCHMARK_ITERATIONS}.`);
+    }
+
+    const runs = Array.from({ length: iterations }, () => benchmarkOnce(input));
+    const metricNames = Object.keys(runs[0].results);
+    const results = {};
+    const statistics = {};
+    const samples = {};
+
+    for (const name of metricNames) {
+        const values = runs.map((run) => run.results[name]);
+        samples[name] = values;
+
+        if (typeof values[0] === 'boolean') {
+            results[name] = values.every((value) => value === true);
+            continue;
+        }
+
+        if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
+            throw new TypeError(`Metrik benchmark ${name} bukan angka yang valid.`);
+        }
+
+        const sorted = [...values].sort((left, right) => left - right);
+        const mean = values.reduce((total, value) => total + value, 0) / iterations;
+        const middle = Math.floor(iterations / 2);
+        const median = iterations % 2 === 0
+            ? (sorted[middle - 1] + sorted[middle]) / 2
+            : sorted[middle];
+        const variance = iterations > 1
+            ? values.reduce((total, value) => total + ((value - mean) ** 2), 0) / (iterations - 1)
+            : 0;
+        const round = (value) => Number(value.toFixed(3));
+
+        results[name] = round(mean);
+        statistics[name] = {
+            mean: round(mean),
+            median: round(median),
+            standard_deviation: round(Math.sqrt(variance)),
+            minimum: Math.min(...values),
+            maximum: Math.max(...values),
+        };
+    }
+
+    return {
+        data_size_bytes: runs[0].data_size_bytes,
+        iterations,
+        results,
+        statistics,
+        samples,
     };
 }
 

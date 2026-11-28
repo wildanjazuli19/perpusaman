@@ -3,13 +3,20 @@
         <div>
             <p class="eyebrow">Hasil eksperimen #{{ $experiment->id }}</p>
             <h1>Evaluasi skema enkripsi</h1>
-            <p class="subtitle">Dijalankan {{ $experiment->created_at->format('d M Y, H:i:s') }} <span aria-hidden="true">·</span> input {{ number_format($experiment->data_size_bytes) }} byte.</p>
+            <p class="subtitle">Dijalankan {{ $experiment->created_at->format('d M Y, H:i:s') }} <span aria-hidden="true">·</span> input {{ number_format($experiment->data_size_bytes) }} byte <span aria-hidden="true">·</span> {{ $experiment->metrics['iterations'] ?? 1 }} pengulangan.</p>
         </div>
         <a class="button button-secondary" href="{{ route('experiments.index') }}">Kembali ke riwayat</a>
     </div>
 
     <div class="callout experiment-notice">
-        <span><strong>Interpretasi hasil:</strong> angka di bawah diukur saat eksperimen berjalan, bukan angka benchmark tetap. Hasil dapat berubah karena CPU, beban mesin, dan versi Node/OpenSSL.</span>
+        <span><strong>Interpretasi hasil:</strong>
+            @if (isset($experiment->metrics['statistics']))
+                angka di bawah adalah rata-rata dari {{ $experiment->metrics['iterations'] ?? 1 }} pengulangan aktual. Median, simpangan baku, rentang, dan sampel tiap pengulangan tersimpan bersama hasil.
+            @else
+                hasil ini berasal dari satu pengulangan dan tidak memiliki statistik pengulangan.
+            @endif
+            Hasil dapat berubah karena CPU, beban mesin, dan versi Node/OpenSSL.
+        </span>
     </div>
 
     <section class="card card-pad experiment-metrics-card">
@@ -42,22 +49,57 @@
             </article>
         </div>
 
-        <p class="experiment-scroll-hint">Geser tabel ke samping untuk melihat semua metrik.</p>
+        @php
+            $metricRows = [
+                ['label' => 'Key generation ML-KEM-768', 'scheme' => 'Hybrid', 'key' => 'key_generation_ms', 'unit' => 'ms'],
+                ['label' => 'Encapsulation', 'scheme' => 'Hybrid', 'key' => 'kem_encapsulation_ms', 'unit' => 'ms'],
+                ['label' => 'Decapsulation', 'scheme' => 'Hybrid', 'key' => 'kem_decapsulation_ms', 'unit' => 'ms'],
+                ['label' => 'HKDF saat enkripsi', 'scheme' => 'Hybrid', 'key' => 'hkdf_encryption_ms', 'unit' => 'ms'],
+                ['label' => 'HKDF saat dekripsi', 'scheme' => 'Hybrid', 'key' => 'hkdf_decryption_ms', 'unit' => 'ms'],
+                ['label' => 'Enkripsi AES-256-GCM', 'scheme' => 'Hybrid', 'key' => 'aes_encryption_ms', 'unit' => 'ms'],
+                ['label' => 'Enkripsi AES-256-GCM', 'scheme' => 'Baseline', 'key' => 'baseline_encryption_ms', 'unit' => 'ms'],
+                ['label' => 'Dekripsi AES-256-GCM', 'scheme' => 'Hybrid', 'key' => 'aes_decryption_ms', 'unit' => 'ms'],
+                ['label' => 'Dekripsi AES-256-GCM', 'scheme' => 'Baseline', 'key' => 'baseline_decryption_ms', 'unit' => 'ms'],
+                ['label' => 'Total enkripsi + dekripsi', 'scheme' => 'Hybrid', 'key' => 'hybrid_total_ms', 'unit' => 'ms'],
+                ['label' => 'Total enkripsi + dekripsi', 'scheme' => 'Baseline', 'key' => 'baseline_total_ms', 'unit' => 'ms'],
+                ['label' => 'Metadata + ciphertext', 'scheme' => 'Hybrid', 'key' => 'hybrid_storage_bytes', 'unit' => 'byte'],
+                ['label' => 'Metadata + ciphertext', 'scheme' => 'Baseline', 'key' => 'baseline_storage_bytes', 'unit' => 'byte'],
+                ['label' => 'Overhead penyimpanan', 'scheme' => 'Hybrid', 'key' => 'storage_overhead_bytes', 'unit' => 'byte'],
+            ];
+            $statistics = $experiment->metrics['statistics'] ?? [];
+        @endphp
+
+        <p class="experiment-scroll-hint">Geser tabel ke samping untuk melihat semua statistik.</p>
         <div class="table-wrap experiment-metric-table-wrap" role="region" aria-label="Rincian metrik benchmark" tabindex="0">
             <table class="metric-table experiment-metric-table">
                 <thead>
-                    <tr><th scope="col">Tahap pengukuran</th><th scope="col">Hybrid</th><th scope="col">Baseline AES-GCM</th></tr>
+                    <tr>
+                        <th scope="col">Tahap pengukuran</th>
+                        <th scope="col">Skema</th>
+                        <th scope="col">Rata-rata</th>
+                        <th scope="col">Median</th>
+                        <th scope="col">Simpangan baku</th>
+                        <th scope="col">Minimum</th>
+                        <th scope="col">Maksimum</th>
+                    </tr>
                 </thead>
                 <tbody>
-                    <tr><td>Key generation ML-KEM-768</td><td>{{ number_format($experiment->metrics['key_generation_ms'], 3) }} ms</td><td>—</td></tr>
-                    <tr><td>Encapsulation</td><td>{{ number_format($experiment->metrics['kem_encapsulation_ms'], 3) }} ms</td><td>—</td></tr>
-                    <tr><td>Decapsulation</td><td>{{ number_format($experiment->metrics['kem_decapsulation_ms'], 3) }} ms</td><td>—</td></tr>
-                    <tr><td>HKDF saat enkripsi</td><td>{{ number_format($experiment->metrics['hkdf_encryption_ms'], 3) }} ms</td><td>—</td></tr>
-                    <tr><td>HKDF saat dekripsi</td><td>{{ number_format($experiment->metrics['hkdf_decryption_ms'], 3) }} ms</td><td>—</td></tr>
-                    <tr><td>Enkripsi AES-256-GCM</td><td>{{ number_format($experiment->metrics['aes_encryption_ms'], 3) }} ms</td><td>{{ number_format($experiment->metrics['baseline_encryption_ms'], 3) }} ms</td></tr>
-                    <tr><td>Dekripsi AES-256-GCM</td><td>{{ number_format($experiment->metrics['aes_decryption_ms'], 3) }} ms</td><td>{{ number_format($experiment->metrics['baseline_decryption_ms'], 3) }} ms</td></tr>
-                    <tr class="experiment-total-row"><td>Total encrypt + decrypt</td><td>{{ number_format($experiment->metrics['hybrid_total_ms'], 3) }} ms</td><td>{{ number_format($experiment->metrics['baseline_total_ms'], 3) }} ms</td></tr>
-                    <tr><td>Ukuran metadata + ciphertext</td><td>{{ number_format($experiment->metrics['hybrid_storage_bytes']) }} byte</td><td>{{ number_format($experiment->metrics['baseline_storage_bytes']) }} byte</td></tr>
+                    @foreach ($metricRows as $metric)
+                        @php
+                            $metricStatistics = $statistics[$metric['key']] ?? [];
+                            $mean = $metricStatistics['mean'] ?? $experiment->metrics[$metric['key']];
+                            $decimals = $metric['unit'] === 'byte' ? 0 : 3;
+                        @endphp
+                        <tr @if (str_starts_with($metric['key'], 'hybrid_total') || str_starts_with($metric['key'], 'baseline_total')) class="experiment-total-row" @endif>
+                            <td>{{ $metric['label'] }}</td>
+                            <td>{{ $metric['scheme'] }}</td>
+                            <td>{{ number_format($mean, $decimals) }} {{ $metric['unit'] }}</td>
+                            <td>{{ number_format($metricStatistics['median'] ?? $mean, $decimals) }} {{ $metric['unit'] }}</td>
+                            <td>{{ number_format($metricStatistics['standard_deviation'] ?? 0, $decimals) }} {{ $metric['unit'] }}</td>
+                            <td>{{ number_format($metricStatistics['minimum'] ?? $mean, $decimals) }} {{ $metric['unit'] }}</td>
+                            <td>{{ number_format($metricStatistics['maximum'] ?? $mean, $decimals) }} {{ $metric['unit'] }}</td>
+                        </tr>
+                    @endforeach
                 </tbody>
             </table>
         </div>

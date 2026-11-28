@@ -168,6 +168,7 @@ class MemberCryptographyTest extends TestCase
         $experiment = ExperimentRun::query()->sole();
 
         $response->assertRedirect(route('experiments.show', $experiment));
+        $this->assertSame(30, $experiment->metrics['iterations']);
         $this->assertTrue($experiment->metrics['hybrid_roundtrip_matches']);
         $this->assertTrue($experiment->metrics['baseline_roundtrip_matches']);
         $this->assertTrue($experiment->metrics['tampering_rejected']);
@@ -186,5 +187,77 @@ class MemberCryptographyTest extends TestCase
             ->assertSee('Metrik kinerja dan penyimpanan')
             ->assertSee('experiment-validation-grid')
             ->assertSee('Perubahan terdeteksi dan ditolak');
+    }
+
+    public function test_benchmark_page_accepts_custom_iterations_and_displays_statistics(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post(route('experiments.store'), ['iterations' => 4]);
+        $experiment = ExperimentRun::query()->sole();
+
+        $response->assertRedirect(route('experiments.show', $experiment));
+        $this->assertSame(4, $experiment->metrics['iterations']);
+        $this->assertCount(4, $experiment->metrics['samples']['key_generation_ms']);
+
+        $this->actingAs($user)
+            ->get(route('experiments.show', $experiment))
+            ->assertOk()
+            ->assertSee('4 pengulangan')
+            ->assertSee('Rata-rata')
+            ->assertSee('Median')
+            ->assertSee('Simpangan baku')
+            ->assertSee('Minimum')
+            ->assertSee('Maksimum');
+    }
+
+    public function test_benchmark_page_rejects_iteration_counts_outside_allowed_range(): void
+    {
+        $user = User::factory()->create();
+
+        $this->from(route('experiments.index'))
+            ->actingAs($user)
+            ->post(route('experiments.store'), ['iterations' => 1001])
+            ->assertRedirect(route('experiments.index'))
+            ->assertSessionHasErrors('iterations');
+
+        $this->assertSame(0, ExperimentRun::query()->count());
+    }
+
+    public function test_console_benchmark_runs_and_aggregates_custom_iterations(): void
+    {
+        $this->artisan('crypto:benchmark', ['--iterations' => 3])
+            ->assertSuccessful();
+
+        $experiment = ExperimentRun::query()->sole();
+
+        $this->assertSame(3, $experiment->metrics['iterations']);
+        $this->assertCount(3, $experiment->metrics['samples']['key_generation_ms']);
+        $this->assertSame(
+            $experiment->metrics['statistics']['hybrid_total_ms']['mean'],
+            $experiment->metrics['hybrid_total_ms']
+        );
+        $this->assertTrue($experiment->metrics['hybrid_roundtrip_matches']);
+        $this->assertTrue($experiment->metrics['baseline_roundtrip_matches']);
+        $this->assertTrue($experiment->metrics['tampering_rejected']);
+    }
+
+    public function test_console_benchmark_defaults_to_thirty_iterations(): void
+    {
+        $this->artisan('crypto:benchmark')
+            ->assertSuccessful();
+
+        $experiment = ExperimentRun::query()->sole();
+
+        $this->assertSame(30, $experiment->metrics['iterations']);
+        $this->assertCount(30, $experiment->metrics['samples']['key_generation_ms']);
+    }
+
+    public function test_console_benchmark_rejects_iteration_counts_over_the_limit(): void
+    {
+        $this->artisan('crypto:benchmark', ['--iterations' => 1001])
+            ->assertFailed();
+
+        $this->assertSame(0, ExperimentRun::query()->count());
     }
 }

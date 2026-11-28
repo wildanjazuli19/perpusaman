@@ -636,6 +636,9 @@ body:has(.sidebar-layout) {
     /* Cryptography experiment screens */
     .experiment-heading { align-items: center; }
     .experiment-heading form { margin: 0; }
+    .experiment-run-form { display: flex; align-items: flex-end; gap: 10px; }
+    .experiment-run-form .field { width: 170px; }
+    .experiment-run-form .field input { min-height: 42px; }
     .experiment-notice { margin: 0 0 18px; }
     .experiment-history-card { overflow: hidden; }
     .experiment-list-heading, .experiment-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -677,12 +680,13 @@ body:has(.sidebar-layout) {
     .experiment-total-card strong small { color: #60766a; font: 600 11px 'DM Sans', sans-serif; }
     .experiment-total-card p { margin: 0; color: #8a9891; font-size: 10px; line-height: 1.5; }
     .experiment-hybrid-total { border-color: #cfe5d6; background: #f4faf5; }
-    .experiment-metric-table { min-width: 640px; }
+    .experiment-metric-table { min-width: 980px; }
     .experiment-metric-table th { position: sticky; top: 0; z-index: 1; padding: 12px; background: #f3f7f4; white-space: nowrap; }
     .experiment-metric-table td { padding: 12px; }
     .experiment-metric-table tbody tr:nth-child(even) { background: #fafcfb; }
     .experiment-metric-table tbody tr:hover { background: #f1f7f3; }
     .experiment-metric-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+    .experiment-metric-table td:nth-child(2) { text-align: left; }
     .experiment-total-row td { border-top: 1px solid #dce7df; color: #204b3d; font-weight: 800; }
     .experiment-validation-grid { gap: 14px; }
     .experiment-validation-card { min-width: 0; padding: 18px; }
@@ -702,6 +706,8 @@ body:has(.sidebar-layout) {
     @media (max-width: 640px) {
         .experiment-heading { align-items: stretch; }
         .experiment-heading > form, .experiment-heading > form .button { width: 100%; }
+        .experiment-run-form { flex-direction: column; align-items: stretch; }
+        .experiment-run-form .field { width: 100%; }
         .experiment-list-heading { align-items: flex-start; }
         .experiment-section-heading { flex-direction: column; }
         .experiment-section-heading .badge { align-self: flex-start; }

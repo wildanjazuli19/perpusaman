@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
+use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 
@@ -59,8 +60,12 @@ class MemberCryptography
     /**
      * @throws JsonException
      */
-    public function benchmark(array $data): array
+    public function benchmark(array $data, int $iterations = 1): array
     {
+        if ($iterations < 1 || $iterations > 1000) {
+            throw new InvalidArgumentException('Jumlah iterasi benchmark harus antara 1 dan 1000.');
+        }
+
         $keyPair = $this->keyPair();
 
         return $this->bridge->call('benchmark', [
@@ -69,6 +74,7 @@ class MemberCryptography
             'private_key' => $keyPair['private_key'],
             'baseline_key' => $this->baselineKey(),
             'aad' => self::AAD,
+            'iterations' => $iterations,
         ]);
     }
 

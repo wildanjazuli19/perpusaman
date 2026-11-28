@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ExperimentRun;
 use App\Services\MemberCryptography;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 
 class ExperimentController extends Controller
@@ -16,8 +17,13 @@ class ExperimentController extends Controller
         ]);
     }
 
-    public function store(MemberCryptography $cryptography): RedirectResponse
+    public function store(Request $request, MemberCryptography $cryptography): RedirectResponse
     {
+        $validated = $request->validate([
+            'iterations' => ['sometimes', 'required', 'integer', 'min:1', 'max:1000'],
+        ]);
+        $iterations = (int) ($validated['iterations'] ?? 30);
+
         $data = [
             'no_anggota' => 'DEMO-2026-001',
             'nama' => 'Data Sintetis Eksperimen',
@@ -27,9 +33,14 @@ class ExperimentController extends Controller
             'telepon' => '081200000000',
         ];
 
-        $result = $cryptography->benchmark($data);
+        $result = $cryptography->benchmark($data, $iterations);
         $experiment = ExperimentRun::create([
-            'metrics' => $result['results'],
+            'metrics' => [
+                ...$result['results'],
+                'iterations' => $result['iterations'],
+                'statistics' => $result['statistics'],
+                'samples' => $result['samples'],
+            ],
             'data_size_bytes' => $result['data_size_bytes'],
         ]);
 
